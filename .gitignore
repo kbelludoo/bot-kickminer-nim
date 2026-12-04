@@ -11,3 +11,7 @@ kick-miner-linux-nim
 # Runtime data
 data/
 *.log
+
+tmp/
+*.tmp
+
