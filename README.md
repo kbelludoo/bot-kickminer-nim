@@ -39,3 +39,4 @@ Este programa tem uma mini IA dentro dele (`mini_ia.nim`), especialista somente 
 `ts=<epoch> entradas=<csv> ajuste=<saida> resultado=bom|ruim pesos=<hex ternário>`.
 Ao abrir, a mini IA relê o log e retoma os pesos da última linha
 válida, sem perder o que coletou; apagar o arquivo zera o aprendizado.
+**Aprendizado ligado no loop:** a cada ciclo de checagem de canais, o resultado real (bom = checagens ok sem erro, ruim = qualquer erro de API, 404 fora da conta) alimenta `registrarResultado` com as medidas do ciclo anterior (erros, latência média monotônica por checagem, canais ao vivo, checagens ok), gravando no `mini_ia.log` em produção.

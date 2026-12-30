@@ -61,3 +61,49 @@ suite "log persistente mini IA bot-kickminer-nim":
     writeFile(caminho, "lixo sem pesos\npesos=zz\npesos=\n")
     check novaMiniIaKickMiner(caminho).pesos == novaMiniIaKickMiner("").pesos
     removeFile(caminho)
+
+suite "loop principal alimenta aprendizado bot-kickminer-nim":
+  test "ciclos de checagem ok/erro gravam log e retomam pesos":
+    # Replica o padrao do manager.nim: medidas do ciclo geram o intervalo
+    # e ficam pendentes; o ciclo seguinte julga bom (sem erro) ou ruim.
+    let caminho = getTempDir() / "mini_ia_loop_teste_bot-kickminer-nim.log"
+    removeFile(caminho)
+    var ia = novaMiniIaKickMiner(caminho)
+    var pendente = MedidasKickMiner()
+    var temPendente = false
+    var registros = 0
+    let ciclos = [(3, 0, 2, 400.0), (2, 1, 1, 900.0),
+                  (0, 3, 0, 1800.0), (4, 0, 3, 300.0)]
+    for _ in 1 .. 10:
+      for (ok, erro, aoVivo, latencia) in ciclos:
+        if temPendente:
+          ia.registrarResultado(pendente,
+            funcionou = erro == 0 and ok > 0)
+          inc registros
+        pendente = MedidasKickMiner(errosApi: erro.float,
+          latenciaApiMs: latencia, canaisAoVivo: aoVivo.float,
+          checagensOk: ok.float)
+        temPendente = true
+        let ajuste = ia.intervaloChecagemCanaisSeg(pendente, base = 45)
+        check ajuste >= AjusteMinimo and ajuste <= AjusteMaximo
+    check registros == 39
+    let conteudo = readFile(caminho)
+    check conteudo.count("resultado=bom") == 19
+    check conteudo.count("resultado=ruim") == 20
+    check "entradas=0.000,0.000,0.000,0.000" notin conteudo
+    var ia2 = novaMiniIaKickMiner(caminho)
+    check ia2.pesos == ia.pesos
+    check ia2.intervaloChecagemCanaisSeg(pendente, base = 45) ==
+          ia.intervaloChecagemCanaisSeg(pendente, base = 45)
+    echo "  loop: registros=", registros, " bom=19 ruim=20 pesos=", ia.pesos,
+         " ajuste=", ia.intervaloChecagemCanaisSeg(pendente, base = 45)
+    removeFile(caminho)
+
+  test "falha de log nao derruba registrarResultado":
+    var ia = novaMiniIaKickMiner(
+      getTempDir() / "mini_ia_pasta_inexistente_xyz" / "mini_ia.log")
+    var m = MedidasKickMiner()
+    m.errosApi = 2.0
+    ia.registrarResultado(m, funcionou = false)  # nao pode levantar
+    let ajuste = ia.intervaloChecagemCanaisSeg(m)
+    check ajuste >= AjusteMinimo and ajuste <= AjusteMaximo
