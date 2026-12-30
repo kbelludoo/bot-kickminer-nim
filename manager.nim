@@ -1,5 +1,6 @@
 import std/[asyncdispatch, tables, strutils]
 import config, kick_api, telemetry
+import mini_ia
 
 proc startManager*(cfg: Config, state: TelemetryState) {.async.} =
   # Initialize accounts and streamers in telemetry
@@ -63,5 +64,7 @@ proc startManager*(cfg: Config, state: TelemetryState) {.async.} =
       if state.accounts.hasKey(uname):
         state.accounts[uname].recalc()
 
-    let checkInterval = if cfg.settings.checkIntervalSeconds > 0: cfg.settings.checkIntervalSeconds else: 45
+    # Mini IA deste programa ajusta a checagem a partir do configurado.
+    let baseInterval = if cfg.settings.checkIntervalSeconds > 0: cfg.settings.checkIntervalSeconds else: 45
+    let checkInterval = novaMiniIaKickMiner().intervaloChecagemCanaisSeg(MedidasKickMiner(), base = baseInterval)
     await sleepAsync(checkInterval * 1000)
